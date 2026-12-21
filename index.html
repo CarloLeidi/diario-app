@@ -121,7 +121,7 @@ body[data-stato="app"] #s-accesso{display:none !important}
       <textarea id="rc-testo" placeholder="Racconta qui la giornata…"></textarea>
       <div class="actions"><button class="primary" type="button" id="rc-interpreta">Interpreta</button></div>
       <div class="msg" id="rc-msg"></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 7</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 8</p>
     </section>
     <section class="card" id="rc-anteprima" hidden></section>
 
@@ -1124,6 +1124,7 @@ $("rc-interpreta").addEventListener("click", async () => {
   if (niente) return msg("rc-msg", "Non ho trovato dati. Prova con frasi come «ho fatto 8000 passi» o «a pranzo pasta».", true);
   msg("rc-msg", "Controlla il riepilogo qui sotto, poi salva.");
   await mostraAnteprima(p, p.giorno);
+  $("rc-testo").value = "";
 });
 
 document.addEventListener("click", e => {
