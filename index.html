@@ -121,7 +121,7 @@ body[data-stato="app"] #s-accesso{display:none !important}
       <textarea id="rc-testo" placeholder="Racconta qui la giornata…"></textarea>
       <div class="actions"><button class="primary" type="button" id="rc-interpreta">Interpreta</button></div>
       <div class="msg" id="rc-msg"></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 8</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 9</p>
     </section>
     <section class="card" id="rc-anteprima" hidden></section>
 
@@ -856,7 +856,7 @@ const DECINE_BASE = {vent:20,trent:30,quarant:40,cinquant:50,sessant:60,settant:
 const RE_CENTO = /^(due|tre|quattro|cinque|sei|sette|otto|nove)cento$/;
 const RE_DECINE = /^(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)i?(uno|una|un|due|tre|quattro|cinque|sei|sette|otto|nove)$/;
 const MESI_NUM = {gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
-const RE_PASTO = /\b(colazione|pranzo|cena|spuntino|snack|merenda)(?:\s+(?:al |di |del |la )?(mattutino|mattino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
+const RE_PASTO = /\b(colazione|pranzo|cena|cenato|pranzato|spuntino|snack|merenda)(?:\s+(?:al |di |del |la )?(mattutino|mattino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
 const RE_DORME = /dorm|sonno|notte/;
 const RE_STOP = /\b(nel pomeriggio|questa (?:mattina|notte|sera)|stamattina|stasera|come pausa|come snack|non (?:ho )?mangiat\w*|niente|nulla|non (?:ho|sono|e|è)\b|nessun\w*|ieri|oggi|ho fatto|ho dormit\w*|dormit\w*|ho bevut\w*|bevut\w*|passi?|litr\w*|minut\w*|ginnastica|palestra|tapis\w*|scal[ae]|camminat\w*|corsa|sonno)\b.*$/;
 const RE_ATTIVITA = [[/ginnastica|palestra/, "ginnastica"], [/tapis/, "tapis roulant"], [/\bscal[ae]\b/, "sessione di scale"], [/camminat|corsa|bici|nuoto/, "altro"]];
@@ -927,7 +927,10 @@ function giornoDaTesto(norm, oggi) {
   return oggi;
 }
 function pastoBase(m) {
-  return m[1] === "snack" || m[1] === "merenda" ? "spuntino" : m[1];
+  if (m[1] === "snack" || m[1] === "merenda") return "spuntino";
+  if (m[1] === "cenato") return "cena";
+  if (m[1] === "pranzato") return "pranzo";
+  return m[1];
 }
 function pastoDa(m) {
   if (pastoBase(m) !== "spuntino") return pastoBase(m);
@@ -941,18 +944,22 @@ function contenutoPasto(segNorm, segOrig) {
   let s = segNorm.split(/[;!?\n]/)[0].replace(/^[\s:,\-]*alle? [\d:.]+/, "").replace(/^[\s:,\-]+/, "");
   s = s.replace(/^(ho |abbiamo |ho appena )?(mangiato|preso|bevuto|fatto)\b\s*/, "");
   s = s.replace(/\.\s*(?=(?:attivit|sessione|ho\b|ieri|oggi|sonno|passi|litr|bevut|dorm|ginnastica|palestra|tapis|scal|camminat|corsa|nel\b|questa|come\b|stamattina|stasera|colazione|pranzo|cena|spuntino|snack|merenda|a colazione|a pranzo|a cena)).*$/, "");
-  s = s.replace(RE_STOP, " ").replace(/\s+/g, " ").trim();
+  s = s.replace(/\.(?=\s|$)/g, " ").replace(RE_STOP, " ").replace(/\s+/g, " ").trim();
   let dove = "";
+  let primo = null;
   for (const [re, val] of DOVE_RE) {
-    if (re.test(s)) { dove = val; s = s.replace(re, " ").replace(/\s+/g, " ").trim(); break; }
+    const m = re.exec(s);
+    if (m && (primo === null || m.index < primo.index)) primo = { index: m.index, re, val };
   }
+  if (primo) { dove = primo.val; s = s.replace(primo.re, " ").replace(/\s+/g, " ").trim(); }
   const parole = s.split(" ").filter(Boolean);
+  while (parole.length && parole[parole.length - 1].length === 1 && !/\d/.test(parole[parole.length - 1])) parole.pop();
   while (parole.length && (valoreParola(parole[parole.length - 1]) !== null || FILLER_FINALI.has(parole[parole.length - 1]))) parole.pop();
   while (parole.length && FILLER_INIZIALI.has(parole[0])) parole.shift();
   const cosaNorm = parole.join(" ").replace(/[,:.\-]+$/, "").trim();
   if (!cosaNorm) return { cosa: "", dove };
   const i = segNorm.indexOf(cosaNorm);
-  return { cosa: i >= 0 ? segOrig.substr(i, cosaNorm.length) : cosaNorm, dove };
+  return { cosa: (i >= 0 ? segOrig.substr(i, cosaNorm.length) : cosaNorm).replace(/[\s,:.;\-]+$/, ""), dove };
 }
 
 function interpretaRacconto(testo, oggi) {
