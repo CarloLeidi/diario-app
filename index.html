@@ -121,7 +121,7 @@ body[data-stato="app"] #s-accesso{display:none !important}
       <textarea id="rc-testo" placeholder="Racconta qui la giornata…"></textarea>
       <div class="actions"><button class="primary" type="button" id="rc-interpreta">Interpreta</button></div>
       <div class="msg" id="rc-msg"></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 6</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Versione riconoscimento: 7</p>
     </section>
     <section class="card" id="rc-anteprima" hidden></section>
 
@@ -939,6 +939,8 @@ function pastoDa(m) {
 // Ricava cosa è stato mangiato e dove, dal testo che segue il nome del pasto
 function contenutoPasto(segNorm, segOrig) {
   let s = segNorm.split(/[;!?\n]/)[0].replace(/^[\s:,\-]*alle? [\d:.]+/, "").replace(/^[\s:,\-]+/, "");
+  s = s.replace(/^(ho |abbiamo |ho appena )?(mangiato|preso|bevuto|fatto)\b\s*/, "");
+  s = s.replace(/\.\s*(?=(?:attivit|sessione|ho\b|ieri|oggi|sonno|passi|litr|bevut|dorm|ginnastica|palestra|tapis|scal|camminat|corsa|nel\b|questa|come\b|stamattina|stasera|colazione|pranzo|cena|spuntino|snack|merenda|a colazione|a pranzo|a cena)).*$/, "");
   s = s.replace(RE_STOP, " ").replace(/\s+/g, " ").trim();
   let dove = "";
   for (const [re, val] of DOVE_RE) {
