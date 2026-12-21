@@ -855,13 +855,13 @@ const DECINE_BASE = {vent:20,trent:30,quarant:40,cinquant:50,sessant:60,settant:
 const RE_CENTO = /^(due|tre|quattro|cinque|sei|sette|otto|nove)cento$/;
 const RE_DECINE = /^(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)i?(uno|una|un|due|tre|quattro|cinque|sei|sette|otto|nove)$/;
 const MESI_NUM = {gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
-const RE_PASTO = /\b(colazione|pranzo|cena|spuntino|snack|merenda)(?:\s+(mattutino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
+const RE_PASTO = /\b(colazione|pranzo|cena|spuntino|snack|merenda)(?:\s+(?:al |di |del |la )?(mattutino|mattino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
 const RE_DORME = /dorm|sonno|notte/;
 const RE_STOP = /\b(nel pomeriggio|questa (?:mattina|notte|sera)|stamattina|stasera|come pausa|come snack|non (?:ho )?mangiat\w*|niente|nulla|ho fatto|ho dormit\w*|dormit\w*|ho bevut\w*|bevut\w*|passi?|litr\w*|minut\w*|ginnastica|palestra|tapis\w*|scal[ae]|camminat\w*|corsa|sonno)\b.*$/;
 const RE_ATTIVITA = [[/ginnastica|palestra/, "ginnastica"], [/tapis/, "tapis roulant"], [/\bscal[ae]\b/, "sessione di scale"], [/camminat|corsa|bici|nuoto/, "altro"]];
 const DOVE_RE = [[/\b(?:in |a )?casa\b/, "casa"], [/\b(?:al |in |a )?castello\b/, "castello"], [/\b(?:fuori|ristorante|pizzeria|trattoria|bar|mensa)\b/, "fuori"]];
 const FILLER_INIZIALI = new Set(["ho","mangiato","preso","bevuto","di","con","e","a","al","alla","era","da"]);
-const FILLER_FINALI = new Set(["ho","e","di","per","a","con","al"]);
+const FILLER_FINALI = new Set(["come","ho","e","di","per","a","con","al"]);
 const dataISO = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 function valoreCifre(s) {
