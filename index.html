@@ -855,9 +855,9 @@ const DECINE_BASE = {vent:20,trent:30,quarant:40,cinquant:50,sessant:60,settant:
 const RE_CENTO = /^(due|tre|quattro|cinque|sei|sette|otto|nove)cento$/;
 const RE_DECINE = /^(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)i?(uno|una|un|due|tre|quattro|cinque|sei|sette|otto|nove)$/;
 const MESI_NUM = {gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
-const RE_PASTO = /\b(colazione|pranzo|cena|spuntino)(?:\s+(mattutino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
+const RE_PASTO = /\b(colazione|pranzo|cena|spuntino|snack|merenda)(?:\s+(mattutino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
 const RE_DORME = /dorm|sonno|notte/;
-const RE_STOP = /\b(ho fatto|ho dormit\w*|dormit\w*|ho bevut\w*|bevut\w*|passi?|litr\w*|minut\w*|ginnastica|palestra|tapis\w*|scal[ae]|camminat\w*|corsa|sonno)\b.*$/;
+const RE_STOP = /\b(nel pomeriggio|questa (?:mattina|notte|sera)|stamattina|stasera|come pausa|come snack|non (?:ho )?mangiat\w*|niente|nulla|ho fatto|ho dormit\w*|dormit\w*|ho bevut\w*|bevut\w*|passi?|litr\w*|minut\w*|ginnastica|palestra|tapis\w*|scal[ae]|camminat\w*|corsa|sonno)\b.*$/;
 const RE_ATTIVITA = [[/ginnastica|palestra/, "ginnastica"], [/tapis/, "tapis roulant"], [/\bscal[ae]\b/, "sessione di scale"], [/camminat|corsa|bici|nuoto/, "altro"]];
 const DOVE_RE = [[/\b(?:in |a )?casa\b/, "casa"], [/\b(?:al |in |a )?castello\b/, "castello"], [/\b(?:fuori|ristorante|pizzeria|trattoria|bar|mensa)\b/, "fuori"]];
 const FILLER_INIZIALI = new Set(["ho","mangiato","preso","bevuto","di","con","e","a","al","alla","era","da"]);
@@ -925,8 +925,11 @@ function giornoDaTesto(norm, oggi) {
   if (numerica) return dataDi(numerica[3] ? Number(numerica[3]) : base.getFullYear(), Number(numerica[2]), Number(numerica[1]));
   return oggi;
 }
+function pastoBase(m) {
+  return m[1] === "snack" || m[1] === "merenda" ? "spuntino" : m[1];
+}
 function pastoDa(m) {
-  if (m[1] !== "spuntino") return m[1];
+  if (pastoBase(m) !== "spuntino") return pastoBase(m);
   const s = m[2] || "";
   if (/matt/.test(s)) return "spuntino mattutino";
   if (/dopo cena|serale|sera/.test(s)) return "spuntino dopo cena";
@@ -960,7 +963,7 @@ function interpretaRacconto(testo, oggi) {
     const inizio = m.index + m[0].length;
     const fine = i + 1 < trovati.length ? trovati[i + 1].index : norm.length;
     const { cosa, dove } = contenutoPasto(norm.slice(inizio, fine), orig.slice(inizio, fine));
-    if (cosa) r.pasti.push({ pasto: pastoDa(m), dove, cosa, incerto: m[1] === "spuntino" && !m[2] });
+    if (cosa) r.pasti.push({ pasto: pastoDa(m), dove, cosa, incerto: pastoBase(m) === "spuntino" && !m[2] });
   });
 
   const RE_PASTO_TEST = new RegExp(RE_PASTO.source);
@@ -968,34 +971,33 @@ function interpretaRacconto(testo, oggi) {
   for (const f of frasi) {
     const tokens = tokenizza(f);
     const gruppi = gruppiNumerici(tokens);
-    const dorme = RE_DORME.test(f);
-    const att = RE_ATTIVITA.find(([re]) => re.test(f));
     const haPasto = RE_PASTO_TEST.test(f);
     const haGiorno = /\b(ieri|oggi)\b/.test(f);
-    let riconosciuta = haPasto || !!att || haGiorno;
-    let durataSessione = null;
+    const attFrase = RE_ATTIVITA.find(([re]) => re.test(f));
+    let riconosciuta = haPasto || haGiorno || !!attFrase;
+    let sessioniFrase = 0;
     for (const g of gruppi) {
       const { unita, extra } = unitaDopo(tokens, g);
+      // Ogni numero si legge con le parole vicine: sonno, attività o niente
+      const intorno = tokens.slice(Math.max(0, g.inizio - 4), g.fine + 4).join(" ");
       if (/^passi?$/.test(unita)) {
         if (r.giornata.passi === null) r.giornata.passi = Math.round(g.valore);
         riconosciuta = true;
       } else if (/^litr/.test(unita)) {
         if (r.giornata.acqua === null) r.giornata.acqua = g.valore + extra;
         riconosciuta = true;
-      } else if (/^(ore|ora|h)$/.test(unita)) {
-        if (dorme) {
-          if (r.giornata.sonno === null) r.giornata.sonno = g.valore + extra;
-          riconosciuta = true;
-        } else if (att && durataSessione === null) {
-          durataSessione = Math.round((g.valore + extra) * 60);
-          riconosciuta = true;
-        }
-      } else if (/^min/.test(unita) && durataSessione === null) {
-        durataSessione = g.valore;
+      } else if (/^(ore|ora|h)$/.test(unita) && RE_DORME.test(intorno)) {
+        if (r.giornata.sonno === null) r.giornata.sonno = g.valore + extra;
+        riconosciuta = true;
+      } else if ((/^(ore|ora|h|min\w*)$/.test(unita)) && RE_ATTIVITA.some(([re]) => re.test(intorno))) {
+        const attQui = RE_ATTIVITA.find(([re]) => re.test(intorno));
+        const durata = /^min/.test(unita) ? Math.round(g.valore) : Math.round((g.valore + extra) * 60);
+        r.sessioni.push({ tipo: attQui[1], durata });
+        sessioniFrase++;
         riconosciuta = true;
       }
     }
-    if (att) r.sessioni.push({ tipo: att[1], durata: durataSessione });
+    if (attFrase && sessioniFrase === 0) r.sessioni.push({ tipo: attFrase[1], durata: null });
     if (!riconosciuta) r.nonCompresi.push(f);
   }
   return r;
