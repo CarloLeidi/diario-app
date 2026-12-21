@@ -566,7 +566,7 @@ function renderStats() {
     [conAcqua.length ? fmtNum(media(conAcqua.map(g => g.acqua))) : "—", "litri d'acqua medi"],
     [`${pasti.length} <small>(${giorniPasti ? fmtNum(pasti.length / giorniPasti) : "—"} al giorno)</small>`, "pasti registrati"],
     [pasti.filter(p => p.dove === "fuori").length, "pasti fuori"],
-    [giornate.filter(g => g.tipo === "lavoro").length, "giornate di lavoro"],
+    [`${giornate.filter(g => g.tipo === "lavoro").length} · ${giornate.filter(g => g.tipo === "riposo").length} · ${giornate.filter(g => g.tipo === "vacanza").length}`, "giornate lavoro · riposo · vacanza"],
     [minuti, "minuti di attività"]
   ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
 }
