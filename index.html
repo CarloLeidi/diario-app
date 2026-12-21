@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Diario">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2f6f59">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Diario alimentazione e attività</title>
+<style>
+:root{--accent:#2f6f59;--bg:#f2f1ed;--card:#fff;--ink:#1c1f23;--muted:#6b7280;--line:#e2e4e8;--danger:#b42318;--soft:#e8ece9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{margin:0}
+body{font-family:-apple-system,system-ui,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;min-height:100vh;-webkit-text-size-adjust:100%}
+header.top{position:sticky;top:0;z-index:5;background:var(--accent);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header.top h1{margin:0;font-size:19px;font-weight:650}
+header.top input{font:inherit;font-size:16px;padding:7px 9px;border-radius:9px;border:none;color:var(--ink);background:#fff;max-width:170px}
+main{padding:14px 14px calc(84px + env(safe-area-inset-bottom))}
+.screen{display:none}
+.screen.on{display:block}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:16px}
+label{display:block;font-size:14px;color:var(--muted);margin:0 0 12px}
+label > span{display:block;margin-bottom:6px}
+input,select,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);padding:11px 12px;border:1px solid #cfd4da;border-radius:10px;background:#fff;-webkit-appearance:none;appearance:none}
+select{padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,#888 50%),linear-gradient(135deg,#888 50%,transparent 50%);background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+button{font:inherit;font-size:16px;padding:11px 16px;border-radius:11px;border:1px solid #cfd4da;background:#fff;color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.small{padding:6px 11px;font-size:14px}
+button.danger{color:var(--danger)}
+button.danger-solid{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600}
+button:disabled{opacity:.5}
+.msg{min-height:20px;font-size:15px;margin:8px 2px 0}
+.msg.err{color:var(--danger)}
+.msg.ok{color:var(--accent)}
+.sync{font-size:13px;color:var(--muted);margin:0 2px 10px}
+.sync.err{color:var(--danger)}
+.muted{color:var(--muted)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px}
+.chip{flex:0 0 auto;padding:8px 13px;border-radius:999px;background:var(--soft);border:none;font-size:15px}
+.chip.on{background:var(--accent);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:20px}
+.stat b small{font-size:13px;font-weight:400;color:var(--muted)}
+.stat span{font-size:13px;color:var(--muted)}
+.giorno{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:12px;border:1px solid var(--line)}
+.giorno-testa{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#fafaf8;border-bottom:1px solid var(--line)}
+.giorno-testa h3{margin:0;font-size:16px;color:#000}
+.tag{display:inline-block;margin-left:8px;font-size:13px;padding:2px 9px;border-radius:999px;background:#e8f1ed;color:var(--accent)}
+.azioni{display:flex;gap:6px;flex-wrap:wrap}
+.sintesi{display:flex;gap:16px;flex-wrap:wrap;padding:10px 14px;font-size:15px}
+.nota{margin:0;padding:0 14px 10px;font-style:italic;color:var(--muted);font-size:15px}
+.blocco{padding:10px 14px;border-top:1px solid var(--line)}
+.blocco h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.voce{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:6px 0}
+.voce + .voce{border-top:1px dashed var(--line)}
+.voce-testo{font-size:15px;line-height:1.35}
+.voce-azioni{white-space:nowrap;display:flex;gap:4px}
+.modifica{display:grid;gap:10px;grid-template-columns:1fr;padding:12px 14px}
+.vuoto{color:var(--muted);text-align:center;padding:24px 10px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:none;border-radius:0;background:none;padding:11px 4px 9px;font-size:13px;color:var(--muted)}
+nav.tabs button.on{color:var(--accent);font-weight:600}
+dialog{border:none;border-radius:14px;padding:20px;max-width:420px;width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+#dlg-titolo{margin:0;font-size:17px}
+#dlg-testo{white-space:pre-line;color:var(--muted);font-size:15px;margin:8px 0 0}
+.print-only{display:none}
+
+/* Stato «non ancora acceduto»: si vede solo la schermata di accesso */
+body[data-stato="accesso"] .screen:not(#s-accesso){display:none !important}
+body[data-stato="accesso"] #s-accesso{display:block !important}
+body[data-stato="accesso"] nav.tabs{display:none !important}
+body[data-stato="accesso"] #giorno{display:none}
+body[data-stato="app"] #s-accesso{display:none !important}
+
+/* iPad e schermi larghi: due colonne, senza barra inferiore */
+@media (min-width:768px){
+  main{max-width:1280px;margin:0 auto;padding:18px 20px 28px;display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
+  body[data-stato="app"] .screen{display:block !important}
+  #s-inserisci{position:sticky;top:76px}
+  nav.tabs{display:none}
+  .stats{grid-template-columns:repeat(4,1fr)}
+  main{padding-bottom:28px}
+}
+</style>
+</head>
+<body data-stato="accesso">
+<header class="top">
+  <h1>Diario</h1>
+  <input type="date" id="giorno" aria-label="Giorno di riferimento">
+</header>
+
+<main>
+  <section class="screen" id="s-accesso">
+    <div class="card">
+      <h2>Accedi al diario</h2>
+      <p class="muted" style="margin:0 0 12px;font-size:15px">I dati si salvano nel tuo account Google e sono disponibili su tutti i tuoi dispositivi.</p>
+      <div class="actions"><button class="primary" type="button" id="btn-accedi">Accedi con Google</button></div>
+      <div class="msg" id="acc-msg"></div>
+    </div>
+  </section>
+
+  <section class="screen on" id="s-inserisci">
+    <div class="muted" id="giorno-riepilogo" style="font-size:14px;margin:0 2px 10px"></div>
+
+    <form id="form-giornata" class="card" novalidate>
+      <h2>Giornata</h2>
+      <label><span>Tipo di giornata</span><select id="fg-tipo"></select></label>
+      <div class="row">
+        <label><span>Passi</span><input type="number" id="fg-passi" min="0" step="1" inputmode="numeric" placeholder="es. 8500"></label>
+        <label><span>Ore di sonno</span><input type="number" id="fg-sonno" min="0" max="24" step="0.5" inputmode="decimal" placeholder="es. 7.5"></label>
+      </div>
+      <label><span>Acqua bevuta (litri)</span><input type="number" id="fg-acqua" min="0" max="10" step="0.1" inputmode="decimal" placeholder="es. 1.5"></label>
+      <label><span>Note di giornata</span><textarea id="fg-note"></textarea></label>
+      <div class="actions"><button class="primary" type="submit">Salva giornata</button></div>
+      <div class="msg" id="fg-msg"></div>
+    </form>
+
+    <form id="form-pasto" class="card" novalidate>
+      <input type="hidden" id="fp-id">
+      <h2 id="fp-titolo">Nuovo pasto</h2>
+      <div class="row">
+        <label><span>Pasto</span><select id="fp-pasto"></select></label>
+        <label><span>Dove</span><select id="fp-dove"></select></label>
+      </div>
+      <label><span>Cosa hai mangiato</span><textarea id="fp-cosa"></textarea></label>
+      <label><span>Note</span><textarea id="fp-note"></textarea></label>
+      <div class="actions">
+        <button class="primary" type="submit">Salva pasto</button>
+        <button type="button" id="fp-annulla" hidden>Annulla modifica</button>
+      </div>
+      <div class="msg" id="fp-msg"></div>
+    </form>
+
+    <form id="form-sessione" class="card" novalidate>
+      <input type="hidden" id="fs-id">
+      <h2 id="fs-titolo">Nuova sessione</h2>
+      <div class="row">
+        <label><span>Attività</span><select id="fs-tipo"></select></label>
+        <label><span>Durata (minuti)</span><input type="number" id="fs-durata" min="1" step="1" inputmode="numeric"></label>
+      </div>
+      <label><span>Note</span><textarea id="fs-note"></textarea></label>
+      <div class="actions">
+        <button class="primary" type="submit">Salva sessione</button>
+        <button type="button" id="fs-annulla" hidden>Annulla modifica</button>
+      </div>
+      <div class="msg" id="fs-msg"></div>
+    </form>
+  </section>
+
+  <section class="screen" id="s-periodo">
+    <div class="sync" id="sync-stato"></div>
+
+    <div class="card">
+      <h2>Periodo</h2>
+      <div class="row">
+        <label><span>Dal</span><input type="date" id="per-da"></label>
+        <label><span>Al</span><input type="date" id="per-a"></label>
+      </div>
+      <div class="chips">
+        <button class="chip" data-p="oggi">Oggi</button>
+        <button class="chip on" data-p="7">7 giorni</button>
+        <button class="chip" data-p="30">30 giorni</button>
+        <button class="chip" data-p="mese">Questo mese</button>
+        <button class="chip" data-p="tutto">Tutto</button>
+      </div>
+    </div>
+
+    <div id="report">
+      <div class="print-only" id="report-intestazione"><h2 id="report-titolo"></h2><p id="report-periodo"></p></div>
+      <div class="stats" id="per-stats"></div>
+      <div id="registro"></div>
+    </div>
+
+    <div class="card">
+      <h2>Esportazione e backup</h2>
+      <div class="actions">
+        <button type="button" id="btn-pdf">Report PDF</button>
+        <button type="button" id="btn-csv">CSV</button>
+        <button type="button" id="btn-json">Backup</button>
+        <button type="button" id="btn-import">Ripristina backup</button>
+        <input type="file" id="file-import" accept="application/json,.json" hidden>
+      </div>
+      <div class="msg" id="gen-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Account</h2>
+      <p class="muted" style="margin:0 0 10px;font-size:15px" id="account-email"></p>
+      <div class="actions"><button type="button" id="btn-esci" class="danger">Esci</button></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-tab="inserisci">Inserisci</button>
+  <button data-tab="periodo">Registro</button>
+</nav>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h3 id="dlg-titolo"></h3>
+    <p id="dlg-testo"></p>
+    <div class="actions">
+      <button value="annulla" type="submit">Annulla</button>
+      <button value="ok" type="submit" class="danger-solid" id="dlg-ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+/* Configurazione del progetto Firebase (non è una password: la sicurezza è nelle regole di Firestore) */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDaA4hKkFPJu9pqTBV3W93M77O9afh3GM8",
+  authDomain: "diario-alimentazione.firebaseapp.com",
+  projectId: "diario-alimentazione",
+  storageBucket: "diario-alimentazione.firebasestorage.app",
+  messagingSenderId: "774039134142",
+  appId: "1:774039134142:web:f2df6da7b5a777bcb8e3ef"
+};
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const cloud = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
+
+const $ = id => document.getElementById(id);
+
+const PASTI = ["colazione","spuntino mattutino","pranzo","spuntino pomeridiano","cena","spuntino dopo cena"];
+const TIPI_GIORNO = [["", "Non indicato"], ["lavoro","Lavoro"], ["riposo","Riposo"], ["vacanza","Vacanza"]];
+const DOVE = [["", "Non indicato"], ["castello","Castello"], ["casa","Casa"], ["fuori","Fuori"]];
+const TIPI_SESSIONE = [["ginnastica","Ginnastica"], ["tapis roulant","Tapis roulant"], ["sessione di scale","Sessione di scale"], ["altro","Altro"]];
+const ETICH_GIORNO = Object.fromEntries(TIPI_GIORNO);
+const ETICH_DOVE = Object.fromEntries(DOVE);
+const ETICH_SESSIONE = Object.fromEntries(TIPI_SESSIONE);
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+let utente = null;        // utente Google collegato
+let db = null;            // database locale dell'utente (IndexedDB)
+let dati = { giornate: [], pasti: [], sessioni: [] };
+let modificaData = null;
+let annullaAscolto = null;
+let aggiornamentoInSospeso = false;
+
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const media = arr => arr.reduce((s, x) => s + x, 0) / arr.length;
+const fmtNum = n => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 1 });
+const ordinePasto = p => PASTI.indexOf(p);
+const etichettaGiorno = t => ETICH_GIORNO[t] ?? "—";
+const tipoGiornoValido = t => Object.hasOwn(ETICH_GIORNO, t) ? t : "";
+const doveValido = d => Object.hasOwn(ETICH_DOVE, d) ? d : "";
+const tipoSessioneValido = t => Object.hasOwn(ETICH_SESSIONE, t) ? t : "altro";
+const numOrNull = v => (v === "" || v == null || !Number.isFinite(Number(v))) ? null : Number(v);
+const giornoLungo = d => { const [y, m, g] = d.split("-").map(Number); return cap(new Date(y, m - 1, g).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" })); };
+const plur = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
+const nuovoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+// Campi interni alla sincronizzazione: non vanno nei backup, nel CSV o nel PDF
+const pulisci = ({ id, creato, aggiornato, eliminato, ...r }) => r;
+
+function msg(id, testo, errore = false) {
+  const el = $(id);
+  el.textContent = testo;
+  el.className = "msg " + (testo ? (errore ? "err" : "ok") : "");
+}
+function statoSync(testo, errore = false) {
+  const el = $("sync-stato");
+  el.textContent = testo;
+  el.className = "sync" + (errore ? " err" : "");
+}
+
+/* ---------- Database locale (IndexedDB), uno per account ---------- */
+function apriDB(uid) {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open("diario-" + uid, 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      d.createObjectStore("giornate", { keyPath: "data" });
+      d.createObjectStore("pasti", { keyPath: "id" }).createIndex("data", "data");
+      d.createObjectStore("sessioni", { keyPath: "id" }).createIndex("data", "data");
+    };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+const rich = req => new Promise((res, rej) => {
+  req.onsuccess = () => res(req.result);
+  req.onerror = () => rej(req.error);
+});
+const store = (nome, modo) => db.transaction(nome, modo).objectStore(nome);
+
+// Restituisce solo i record non eliminati nel periodo indicato
+async function leggi(nome, da, a) {
+  const os = store(nome, "readonly");
+  const src = nome === "giornate" ? os : os.index("data");
+  let r = null;
+  if (da && a) r = IDBKeyRange.bound(da, a);
+  else if (da) r = IDBKeyRange.lowerBound(da);
+  else if (a) r = IDBKeyRange.upperBound(a);
+  const tutti = await rich(src.getAll(r ?? undefined));
+  return tutti.filter(x => !x.eliminato);
+}
+async function leggiGiornata(data) {
+  const g = await rich(store("giornate", "readonly").get(data));
+  return g && !g.eliminato ? g : undefined;
+}
+
+// Invio al cloud: se sei offline, Firestore conserva la modifica e la invia alla riconnessione
+function spingi(nome, rec) {
+  if (!utente) return;
+  const chiave = nome === "giornate" ? rec.data : rec.id;
+  setDoc(doc(cloud, "utenti", utente.uid, nome, chiave), rec)
+    .catch(err => statoSync("Invio non riuscito: " + err.message, true));
+}
+
+async function salvaGiornata(campi) {
+  const rec = { ...campi, aggiornato: Date.now(), eliminato: false };
+  await rich(store("giornate", "readwrite").put(rec));
+  spingi("giornate", rec);
+}
+
+async function salvaVoce(nome, campi) {
+  const esistente = campi.id ? await rich(store(nome, "readonly").get(campi.id)) : null;
+  const ora = Date.now();
+  const rec = {
+    ...campi,
+    id: campi.id || nuovoId(),
+    creato: esistente?.creato ?? ora,
+    aggiornato: ora,
+    eliminato: false
+  };
+  await rich(store(nome, "readwrite").put(rec));
+  spingi(nome, rec);
+}
+
+// Cancellazione «morbida»: il record resta come segnalino, così la cancellazione arriva anche agli altri dispositivi
+async function eliminaVoce(nome, id) {
+  const r = await rich(store(nome, "readonly").get(id));
+  if (!r) return;
+  const rec = { ...r, eliminato: true, aggiornato: Date.now() };
+  await rich(store(nome, "readwrite").put(rec));
+  spingi(nome, rec);
+}
+
+async function eliminaGiornataCompleta(data) {
+  const [giorno, pasti, sessioni] = await Promise.all([
+    rich(store("giornate", "readonly").get(data)),
+    rich(store("pasti", "readonly").index("data").getAll(data)),
+    rich(store("sessioni", "readonly").index("data").getAll(data))
+  ]);
+  const ora = Date.now();
+  const segna = r => ({ ...r, eliminato: true, aggiornato: ora });
+  const modifiche = [
+    ...(giorno ? [["giornate", segna(giorno)]] : []),
+    ...pasti.filter(x => !x.eliminato).map(x => ["pasti", segna(x)]),
+    ...sessioni.filter(x => !x.eliminato).map(x => ["sessioni", segna(x)])
+  ];
+  await new Promise((res, rej) => {
+    const t = db.transaction(["giornate", "pasti", "sessioni"], "readwrite");
+    modifiche.forEach(([n, r]) => t.objectStore(n).put(r));
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+  modifiche.forEach(([n, r]) => spingi(n, r));
+}
+
+async function importaTutto(giornate, pasti, sessioni) {
+  const ora = Date.now();
+  const esistenti = await Promise.all(giornate.map(g => leggiGiornata(g.data)));
+  const unite = giornate.map((g, i) => {
+    const e = esistenti[i] || {};
+    return {
+      data: g.data,
+      tipo: g.tipo || e.tipo || "",
+      passi: g.passi ?? e.passi ?? null,
+      sonno: g.sonno ?? e.sonno ?? null,
+      acqua: g.acqua ?? e.acqua ?? null,
+      note: g.note || e.note || "",
+      aggiornato: ora,
+      eliminato: false
+    };
+  });
+  const nuoviPasti = pasti.map(p => ({ ...p, id: nuovoId(), creato: ora, aggiornato: ora, eliminato: false }));
+  const nuoveSessioni = sessioni.map(s => ({ ...s, id: nuovoId(), creato: ora, aggiornato: ora, eliminato: false }));
+  await new Promise((res, rej) => {
+    const t = db.transaction(["giornate", "pasti", "sessioni"], "readwrite");
+    unite.forEach(g => t.objectStore("giornate").put(g));
+    nuoviPasti.forEach(p => t.objectStore("pasti").put(p));
+    nuoveSessioni.forEach(s => t.objectStore("sessioni").put(s));
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
+  unite.forEach(g => spingi("giornate", g));
+  nuoviPasti.forEach(p => spingi("pasti", p));
+  nuoveSessioni.forEach(s => spingi("sessioni", s));
+}
+
+/* ---------- Sincronizzazione: ricezione dagli altri dispositivi ---------- */
+// Per ogni record vince la versione con la data di modifica più recente
+async function unisci(nome, remoti) {
+  let cambiato = false;
+  for (const r of remoti) {
+    const chiave = nome === "giornate" ? r.data : r.id;
+    const locale = await rich(store(nome, "readonly").get(chiave));
+    if (!locale || (r.aggiornato ?? 0) > (locale.aggiornato ?? 0)) {
+      await rich(store(nome, "readwrite").put(r));
+      cambiato = true;
+    }
+  }
+  return cambiato;
+}
+
+function avviaAscolto() {
+  if (annullaAscolto) annullaAscolto();
+  const stop = ["giornate", "pasti", "sessioni"].map(nome =>
+    onSnapshot(collection(cloud, "utenti", utente.uid, nome), { includeMetadataChanges: true }, snap => {
+      const remoti = snap.docChanges().filter(c => c.type !== "removed").map(c => c.doc.data());
+      unisci(nome, remoti).then(cambiato => { if (cambiato) aggiornaVista(); });
+      if (snap.metadata.hasPendingWrites) statoSync("Modifiche in attesa di invio");
+      else if (snap.metadata.fromCache) statoSync("Offline: mostro i dati salvati sul dispositivo");
+      else statoSync("Sincronizzato con il tuo account");
+    }, err => statoSync("Sincronizzazione non disponibile: " + err.message, true))
+  );
+  annullaAscolto = () => stop.forEach(f => f());
+}
+
+// Aggiorna la vista senza interrompere una modifica in corso nel registro
+function aggiornaVista() {
+  if (modificaData) { aggiornamentoInSospeso = true; return; }
+  aggiornaTutto();
+}
+
+/* ---------- Finestra di conferma ---------- */
+function confermaDialogo(titolo, testo, etichettaOk) {
+  return new Promise(res => {
+    const dlg = $("dlg");
+    $("dlg-titolo").textContent = titolo;
+    $("dlg-testo").textContent = testo;
+    $("dlg-ok").textContent = etichettaOk;
+    dlg.addEventListener("close", () => res(dlg.returnValue === "ok"), { once: true });
+    dlg.showModal();
+  });
+}
+
+/* ---------- Moduli ---------- */
+function riempiSelect() {
+  $("fg-tipo").innerHTML = TIPI_GIORNO.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+  $("fp-pasto").innerHTML = PASTI.map(p => `<option value="${p}">${cap(p)}</option>`).join("");
+  $("fp-dove").innerHTML = DOVE.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+  $("fs-tipo").innerHTML = TIPI_SESSIONE.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+  const h = new Date().getHours();
+  $("fp-pasto").value =
+    h < 10 ? "colazione" : h < 12 ? "spuntino mattutino" : h < 15 ? "pranzo" :
+    h < 18 ? "spuntino pomeridiano" : h < 21 ? "cena" : "spuntino dopo cena";
+}
+
+async function caricaGiornata() {
+  const g = await leggiGiornata($("giorno").value);
+  $("fg-tipo").value = g?.tipo ?? "";
+  $("fg-passi").value = g?.passi ?? "";
+  $("fg-sonno").value = g?.sonno ?? "";
+  $("fg-acqua").value = g?.acqua ?? "";
+  $("fg-note").value = g?.note ?? "";
+  msg("fg-msg", "");
+}
+
+async function riepilogoGiorno() {
+  const d = $("giorno").value;
+  if (!d) return;
+  const [g, p, s] = await Promise.all([leggiGiornata(d), leggi("pasti", d, d), leggi("sessioni", d, d)]);
+  const minuti = s.reduce((t, x) => t + (x.durata || 0), 0);
+  $("giorno-riepilogo").textContent =
+    `Pasti: ${p.length} · Sessioni: ${s.length} (${minuti} min) · Passi: ${g?.passi ?? "—"} · ` +
+    `Sonno: ${g?.sonno != null ? fmtNum(g.sonno) + " h" : "—"} · ` +
+    `Acqua: ${g?.acqua != null ? fmtNum(g.acqua) + " L" : "—"}`;
+}
+
+function resetPasto() {
+  $("fp-id").value = "";
+  $("fp-dove").value = "";
+  $("fp-cosa").value = "";
+  $("fp-note").value = "";
+  $("fp-titolo").textContent = "Nuovo pasto";
+  $("fp-annulla").hidden = true;
+}
+function resetSessione() {
+  $("fs-id").value = "";
+  $("fs-durata").value = "";
+  $("fs-note").value = "";
+  $("fs-titolo").textContent = "Nuova sessione";
+  $("fs-annulla").hidden = true;
+}
+
+/* ---------- Periodo e registro ---------- */
+async function caricaPeriodo() {
+  const da = $("per-da").value, a = $("per-a").value;
+  if (da && a && da > a) {
+    msg("gen-msg", "La data «Dal» è successiva alla data «Al».", true);
+    return;
+  }
+  const [giornate, pasti, sessioni] = await Promise.all([
+    leggi("giornate", da, a), leggi("pasti", da, a), leggi("sessioni", da, a)
+  ]);
+  pasti.sort((x, y) => x.data === y.data ? ordinePasto(x.pasto) - ordinePasto(y.pasto) : (x.data < y.data ? 1 : -1));
+  giornate.sort((x, y) => x.data < y.data ? 1 : -1);
+  sessioni.sort((x, y) => x.data === y.data ? (x.creato ?? 0) - (y.creato ?? 0) : (x.data < y.data ? 1 : -1));
+  dati = { giornate, pasti, sessioni };
+  renderStats();
+  renderRegistro();
+}
+
+function riepilogoGiorni() {
+  const date = [...new Set([
+    ...dati.giornate.map(g => g.data),
+    ...dati.pasti.map(p => p.data),
+    ...dati.sessioni.map(s => s.data)
+  ])].sort().reverse();
+  return date.map(d => ({
+    data: d,
+    g: dati.giornate.find(x => x.data === d),
+    pasti: dati.pasti.filter(x => x.data === d),
+    sessioni: dati.sessioni.filter(x => x.data === d)
+  }));
+}
+
+function renderStats() {
+  const { giornate, pasti, sessioni } = dati;
+  const conPassi = giornate.filter(g => g.passi != null);
+  const passiMedi = conPassi.length ? Math.round(media(conPassi.map(g => g.passi))) : null;
+  const conSonno = giornate.filter(g => g.sonno != null);
+  const conAcqua = giornate.filter(g => g.acqua != null);
+  const giorniPasti = new Set(pasti.map(p => p.data)).size;
+  const minuti = sessioni.reduce((t, s) => t + (s.durata || 0), 0);
+  $("per-stats").innerHTML = [
+    [riepilogoGiorni().length, "giorni con dati"],
+    [passiMedi != null ? fmtNum(passiMedi) : "—", "passi medi al giorno"],
+    [conSonno.length ? fmtNum(media(conSonno.map(g => g.sonno))) : "—", "ore di sonno medie"],
+    [conAcqua.length ? fmtNum(media(conAcqua.map(g => g.acqua))) : "—", "litri d'acqua medi"],
+    [`${pasti.length} <small>(${giorniPasti ? fmtNum(pasti.length / giorniPasti) : "—"} al giorno)</small>`, "pasti registrati"],
+    [pasti.filter(p => p.dove === "fuori").length, "pasti fuori"],
+    [giornate.filter(g => g.tipo === "lavoro").length, "giornate di lavoro"],
+    [minuti, "minuti di attività"]
+  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+}
+
+const azioniVoce = (reg, id) =>
+  `<button class="small" data-azione="mod" data-reg="${reg}" data-key="${id}">Modifica</button>` +
+  `<button class="small danger" data-azione="del" data-reg="${reg}" data-key="${id}">Elimina</button>`;
+
+function azioniGiornata(data, inModifica) {
+  return inModifica
+    ? `<button class="small primary" data-azione="salva-giorno" data-key="${data}">Salva</button>
+       <button class="small" data-azione="annulla-giorno" data-key="${data}">Annulla</button>`
+    : `<button class="small" data-azione="mod-giorno" data-key="${data}">Modifica</button>
+       <button class="small danger" data-azione="del-giorno" data-key="${data}">Elimina</button>`;
+}
+
+const DOVE_LABEL = d => d && ETICH_DOVE[d] ? ` <span class="muted">(${esc(ETICH_DOVE[d])})</span>` : "";
+
+function cardGiorno(r) {
+  const g = r.g;
+  const inModifica = modificaData === r.data;
+  const intestazione = `
+    <header class="giorno-testa">
+      <div>
+        <h3>${esc(giornoLungo(r.data))}</h3>
+        ${inModifica ? "" : g
+          ? (g.tipo ? `<span class="tag">${esc(etichettaGiorno(g.tipo))}</span>` : "")
+          : `<span class="muted"> · giornata non compilata</span>`}
+      </div>
+      <div class="azioni">${azioniGiornata(r.data, inModifica)}</div>
+    </header>`;
+  const corpo = inModifica ? `
+    <div class="modifica">
+      <label><span>Tipo di giornata</span>
+        <select data-campo="tipo">${TIPI_GIORNO.map(([v, l]) =>
+          `<option value="${v}" ${(g?.tipo ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      </label>
+      <div class="row">
+        <label><span>Passi</span><input type="number" data-campo="passi" min="0" step="1" inputmode="numeric" value="${g?.passi ?? ""}"></label>
+        <label><span>Ore di sonno</span><input type="number" data-campo="sonno" min="0" max="24" step="0.5" inputmode="decimal" value="${g?.sonno ?? ""}"></label>
+      </div>
+      <label><span>Acqua (litri)</span><input type="number" data-campo="acqua" min="0" max="10" step="0.1" inputmode="decimal" value="${g?.acqua ?? ""}"></label>
+      <label><span>Note di giornata</span><textarea data-campo="note">${esc(g?.note)}</textarea></label>
+      <div class="msg err" data-msg></div>
+    </div>` : `
+    <div class="sintesi">
+      <span>Passi <b>${g?.passi ?? "—"}</b></span>
+      <span>Sonno <b>${g?.sonno != null ? fmtNum(g.sonno) + " h" : "—"}</b></span>
+      <span>Acqua <b>${g?.acqua != null ? fmtNum(g.acqua) + " L" : "—"}</b></span>
+    </div>
+    ${g?.note ? `<p class="nota">${esc(g.note)}</p>` : ""}`;
+
+  const pasti = r.pasti.length
+    ? r.pasti.map(p => `<div class="voce"><span class="voce-testo"><b>${esc(cap(p.pasto))}</b>${DOVE_LABEL(p.dove)}: ${esc(p.cosa)}${p.note ? ` <span class="muted">— ${esc(p.note)}</span>` : ""}</span><span class="voce-azioni">${azioniVoce("pasti", p.id)}</span></div>`).join("")
+    : `<p class="muted">Nessun pasto registrato.</p>`;
+  const attivita = r.sessioni.length
+    ? r.sessioni.map(s => `<div class="voce"><span class="voce-testo"><b>${esc(ETICH_SESSIONE[s.tipo])}</b> · ${s.durata} min${s.note ? ` <span class="muted">— ${esc(s.note)}</span>` : ""}</span><span class="voce-azioni">${azioniVoce("sessioni", s.id)}</span></div>`).join("")
+    : `<p class="muted">Nessuna attività registrata.</p>`;
+
+  return `<article class="giorno" data-giorno="${r.data}">
+    ${intestazione}${corpo}
+    <div class="blocco"><h4>Cosa hai mangiato</h4>${pasti}</div>
+    <div class="blocco"><h4>Attività</h4>${attivita}</div>
+  </article>`;
+}
+
+function renderRegistro() {
+  const righe = riepilogoGiorni();
+  $("registro").innerHTML = righe.length
+    ? righe.map(cardGiorno).join("")
+    : `<p class="vuoto">Nessun dato nel periodo selezionato.</p>`;
+}
+
+async function aggiornaTutto() {
+  aggiornamentoInSospeso = false;
+  await Promise.all([riepilogoGiorno(), caricaPeriodo()]);
+}
+
+/* ---------- Modifica ed eliminazione della giornata ---------- */
+function leggiCampiCard(el) {
+  const c = k => el.querySelector(`[data-campo="${k}"]`).value;
+  const passi = numOrNull(c("passi"));
+  const sonno = numOrNull(c("sonno"));
+  const acqua = numOrNull(c("acqua"));
+  if (passi !== null && (!Number.isInteger(passi) || passi < 0)) return { errore: "I passi devono essere un numero intero positivo." };
+  if (sonno !== null && (sonno < 0 || sonno > 24)) return { errore: "Le ore di sonno devono essere tra 0 e 24." };
+  if (acqua !== null && (acqua < 0 || acqua > 10)) return { errore: "L'acqua deve essere tra 0 e 10 litri." };
+  return { valore: { tipo: tipoGiornoValido(c("tipo")), passi, sonno, acqua, note: c("note").trim() } };
+}
+
+function mostraErroreCard(el, testo) {
+  const m = el.querySelector("[data-msg]");
+  if (m) m.textContent = testo;
+}
+
+async function salvaGiornataCard(data) {
+  const el = document.querySelector(`.giorno[data-giorno="${data}"]`);
+  const r = leggiCampiCard(el);
+  if (r.errore) return mostraErroreCard(el, r.errore);
+  try {
+    await salvaGiornata({ data, ...r.valore });
+  } catch (err) {
+    return mostraErroreCard(el, "Salvataggio non riuscito: " + err.message);
+  }
+  modificaData = null;
+  if (data === $("giorno").value) await caricaGiornata();
+  await aggiornaTutto();
+}
+
+async function eliminaGiornataCard(data) {
+  const pasti = dati.pasti.filter(x => x.data === data).length;
+  const sessioni = dati.sessioni.filter(x => x.data === data).length;
+  const haGiornata = dati.giornate.some(x => x.data === data);
+  const elementi = [
+    haGiornata ? "la giornata (tipo, passi, sonno, acqua e note)" : null,
+    pasti ? plur(pasti, "pasto", "pasti") : null,
+    sessioni ? plur(sessioni, "sessione di attività", "sessioni di attività") : null
+  ].filter(Boolean);
+  if (!elementi.length) return;
+  const testo = `Verranno eliminati definitivamente, anche su tutti gli altri dispositivi:\n• ${elementi.join("\n• ")}\n\nL'operazione non si può annullare.`;
+  const ok = await confermaDialogo(`Eliminare ${giornoLungo(data)}?`, testo, "Elimina tutto");
+  if (!ok) return;
+  await eliminaGiornataCompleta(data);
+  if (modificaData === data) modificaData = null;
+  if (data === $("giorno").value) await caricaGiornata();
+  await aggiornaTutto();
+}
+
+async function modificaVoce(reg, id) {
+  const v = dati[reg].find(x => x.id === id);
+  if (!v) return;
+  $("giorno").value = v.data;
+  await caricaGiornata();
+  await riepilogoGiorno();
+  if (reg === "pasti") {
+    $("fp-id").value = v.id;
+    $("fp-pasto").value = v.pasto;
+    $("fp-dove").value = v.dove || "";
+    $("fp-cosa").value = v.cosa || "";
+    $("fp-note").value = v.note || "";
+    $("fp-titolo").textContent = "Modifica pasto";
+    $("fp-annulla").hidden = false;
+    $("form-pasto").scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    $("fs-id").value = v.id;
+    $("fs-tipo").value = v.tipo;
+    $("fs-durata").value = v.durata ?? "";
+    $("fs-note").value = v.note || "";
+    $("fs-titolo").textContent = "Modifica sessione";
+    $("fs-annulla").hidden = false;
+    $("form-sessione").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  mostraSchermata("inserisci");
+}
+
+/* ---------- Navigazione ---------- */
+function mostraSchermata(nome) {
+  document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("on", x.dataset.tab === nome));
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === "s-" + nome));
+  if (nome === "periodo") caricaPeriodo();
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => mostraSchermata(b.dataset.tab)));
+
+/* ---------- Eventi ---------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-azione]");
+  if (!b) return;
+  const data = b.dataset.key;
+  switch (b.dataset.azione) {
+    case "mod-giorno": modificaData = data; return renderRegistro();
+    case "annulla-giorno":
+      modificaData = null;
+      if (aggiornamentoInSospeso) return aggiornaTutto();
+      return renderRegistro();
+    case "salva-giorno": return salvaGiornataCard(data);
+    case "del-giorno": return eliminaGiornataCard(data);
+    case "mod": return modificaVoce(b.dataset.reg, data);
+    case "del": {
+      const ok = await confermaDialogo("Eliminare questa voce?", "L'operazione non si può annullare e sparirà anche dagli altri dispositivi.", "Elimina");
+      if (!ok) return;
+      await eliminaVoce(b.dataset.reg, data);
+      return aggiornaTutto();
+    }
+  }
+});
+
+$("giorno").addEventListener("change", async () => {
+  resetPasto();
+  resetSessione();
+  await caricaGiornata();
+  await riepilogoGiorno();
+});
+
+$("form-giornata").addEventListener("submit", async e => {
+  e.preventDefault();
+  const giorno = $("giorno").value;
+  if (!giorno) return msg("fg-msg", "Scegli il giorno di riferimento.", true);
+  const passi = numOrNull($("fg-passi").value);
+  if (passi !== null && (!Number.isInteger(passi) || passi < 0))
+    return msg("fg-msg", "I passi devono essere un numero intero positivo.", true);
+  const sonno = numOrNull($("fg-sonno").value);
+  if (sonno !== null && (sonno < 0 || sonno > 24))
+    return msg("fg-msg", "Le ore di sonno devono essere tra 0 e 24.", true);
+  const acqua = numOrNull($("fg-acqua").value);
+  if (acqua !== null && (acqua < 0 || acqua > 10))
+    return msg("fg-msg", "La quantità d'acqua deve essere tra 0 e 10 litri.", true);
+  try {
+    await salvaGiornata({ data: giorno, tipo: $("fg-tipo").value, passi, sonno, acqua, note: $("fg-note").value.trim() });
+  } catch (err) {
+    return msg("fg-msg", "Salvataggio non riuscito: " + err.message, true);
+  }
+  msg("fg-msg", "Giornata salvata.");
+  await aggiornaTutto();
+});
+
+$("form-pasto").addEventListener("submit", async e => {
+  e.preventDefault();
+  const giorno = $("giorno").value;
+  const pasto = $("fp-pasto").value;
+  const dove = $("fp-dove").value;
+  const cosa = $("fp-cosa").value.trim();
+  if (!giorno) return msg("fp-msg", "Scegli il giorno di riferimento.", true);
+  if (!PASTI.includes(pasto)) return msg("fp-msg", "Seleziona un pasto.", true);
+  if (!Object.hasOwn(ETICH_DOVE, dove)) return msg("fp-msg", "Seleziona un valore valido per «Dove».", true);
+  if (!cosa) return msg("fp-msg", "Scrivi cosa hai mangiato.", true);
+  const id = $("fp-id").value;
+  const v = { data: giorno, pasto, dove, cosa, note: $("fp-note").value.trim() };
+  if (id) v.id = id;
+  try {
+    await salvaVoce("pasti", v);
+  } catch (err) {
+    return msg("fp-msg", "Salvataggio non riuscito: " + err.message, true);
+  }
+  resetPasto();
+  msg("fp-msg", id ? "Pasto aggiornato." : "Pasto salvato. Puoi inserire il successivo.");
+  await aggiornaTutto();
+});
+$("fp-annulla").addEventListener("click", () => { resetPasto(); msg("fp-msg", ""); });
+
+$("form-sessione").addEventListener("submit", async e => {
+  e.preventDefault();
+  const giorno = $("giorno").value;
+  const tipo = $("fs-tipo").value;
+  const durata = Number($("fs-durata").value);
+  if (!giorno) return msg("fs-msg", "Scegli il giorno di riferimento.", true);
+  if (!Object.hasOwn(ETICH_SESSIONE, tipo)) return msg("fs-msg", "Seleziona un'attività.", true);
+  if (!Number.isInteger(durata) || durata <= 0) return msg("fs-msg", "Inserisci una durata in minuti (intero maggiore di zero).", true);
+  const id = $("fs-id").value;
+  const v = { data: giorno, tipo, durata, note: $("fs-note").value.trim() };
+  if (id) v.id = id;
+  try {
+    await salvaVoce("sessioni", v);
+  } catch (err) {
+    return msg("fs-msg", "Salvataggio non riuscito: " + err.message, true);
+  }
+  resetSessione();
+  msg("fs-msg", id ? "Sessione aggiornata." : "Sessione salvata.");
+  await aggiornaTutto();
+});
+$("fs-annulla").addEventListener("click", () => { resetSessione(); msg("fs-msg", ""); });
+
+function impostaPeriodo(da, a) {
+  $("per-da").value = da;
+  $("per-a").value = a;
+  caricaPeriodo();
+}
+document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === c));
+  const oggi = new Date();
+  const t = iso(oggi);
+  const p = c.dataset.p;
+  if (p === "oggi") impostaPeriodo(t, t);
+  else if (p === "tutto") impostaPeriodo("", "");
+  else if (p === "mese") impostaPeriodo(iso(new Date(oggi.getFullYear(), oggi.getMonth(), 1)), t);
+  else {
+    const d = new Date(oggi);
+    d.setDate(d.getDate() - (Number(p) - 1));
+    impostaPeriodo(iso(d), t);
+  }
+}));
+$("per-da").addEventListener("change", caricaPeriodo);
+$("per-a").addEventListener("change", caricaPeriodo);
+
+/* ---------- Accesso ---------- */
+const sulloStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+$("btn-accedi").addEventListener("click", async () => {
+  const provider = new GoogleAuthProvider();
+  try {
+    // Dalla schermata Home di iPhone e iPad la finestra di accesso non funziona: si usa il reindirizzamento
+    if (sulloStandalone) await signInWithRedirect(auth, provider);
+    else await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err.code === "auth/popup-blocked") return signInWithRedirect(auth, provider);
+    msg("acc-msg", "Accesso non riuscito: " + err.message, true);
+  }
+});
+
+$("btn-esci").addEventListener("click", async () => {
+  const ok = await confermaDialogo("Uscire dal diario?", "I dati restano nel cloud e sul dispositivo. Potrai rientrare con lo stesso account Google.", "Esci");
+  if (ok) await signOut(auth);
+});
+
+getRedirectResult(auth).catch(err => msg("acc-msg", "Accesso non riuscito: " + err.message, true));
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    if (annullaAscolto) annullaAscolto();
+    annullaAscolto = null;
+    utente = null;
+    db = null;
+    document.body.dataset.stato = "accesso";
+    return;
+  }
+  if (utente && utente.uid === user.uid) { utente = user; return; }
+  utente = user;
+  try {
+    db = await apriDB(user.uid);
+  } catch (err) {
+    msg("acc-msg", "Impossibile aprire il database locale: " + err.message, true);
+    return;
+  }
+  document.body.dataset.stato = "app";
+  $("account-email").textContent = "Accesso come " + (user.email || "account Google");
+  riempiSelect();
+  $("giorno").value = iso(new Date());
+  const oggi = new Date();
+  impostaPeriodo(iso(new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - 6)), iso(oggi));
+  await caricaGiornata();
+  await riepilogoGiorno();
+  avviaAscolto();
+});
+
+/* ---------- Esportazione, backup e PDF ---------- */
+function scarica(nome, contenuto, tipo) {
+  const url = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+$("btn-csv").addEventListener("click", () => {
+  const righe = [["Data","Tipo di giornata","Passi","Ore di sonno","Acqua (litri)","Cosa hai mangiato","Attività","Note di giornata"]];
+  riepilogoGiorni().forEach(r => righe.push([
+    giornoLungo(r.data),
+    r.g ? etichettaGiorno(r.g.tipo) : "",
+    r.g?.passi ?? "",
+    r.g?.sonno ?? "",
+    r.g?.acqua ?? "",
+    r.pasti.map(p => cap(p.pasto) + (p.dove ? ` (${ETICH_DOVE[p.dove]})` : "") + `: ${p.cosa}`).join(" | "),
+    r.sessioni.map(s => `${ETICH_SESSIONE[s.tipo]} ${s.durata} min`).join(" | "),
+    r.g?.note ?? ""
+  ]));
+  const csv = "﻿" + righe.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  scarica(`diario_registro_${iso(new Date())}.csv`, csv, "text/csv;charset=utf-8");
+  msg("gen-msg", `CSV esportato: ${riepilogoGiorni().length} giorni.`);
+});
+
+$("btn-json").addEventListener("click", async () => {
+  const [g, p, s] = await Promise.all([leggi("giornate"), leggi("pasti"), leggi("sessioni")]);
+  const backup = {
+    app: "diario-alimentazione",
+    versione: 6,
+    esportato: new Date().toISOString(),
+    giornate: g.map(pulisci),
+    pasti: p.map(pulisci),
+    sessioni: s.map(pulisci)
+  };
+  scarica(`diario_backup_${iso(new Date())}.json`, JSON.stringify(backup, null, 2), "application/json");
+  msg("gen-msg", `Backup esportato: ${g.length} giornate, ${p.length} pasti, ${s.length} sessioni.`);
+});
+
+$("btn-import").addEventListener("click", () => $("file-import").click());
+
+function daV2(j) {
+  const ok = v => v && DATA_RE.test(v.data);
+  return {
+    giornate: (j.giornate || []).filter(ok).map(g => ({
+      data: g.data, tipo: tipoGiornoValido(g.tipo),
+      passi: Number.isInteger(g.passi) ? g.passi : null,
+      sonno: numOrNull(g.sonno), acqua: numOrNull(g.acqua), note: String(g.note ?? "")
+    })),
+    pasti: (j.pasti || []).filter(v => ok(v) && PASTI.includes(v.pasto)).map(v => ({
+      data: v.data, pasto: v.pasto, dove: doveValido(v.dove),
+      cosa: String(v.cosa ?? ""), note: String(v.note ?? "")
+    })),
+    sessioni: (j.sessioni || []).filter(ok).map(s => ({
+      data: s.data, tipo: tipoSessioneValido(s.tipo),
+      durata: Number.isInteger(s.durata) ? s.durata : 0, note: String(s.note ?? "")
+    }))
+  };
+}
+
+// Converte i backup della versione 1 (una riga per pasto con passi e attività insieme)
+function daV1(j) {
+  const voci = Array.isArray(j) ? j : j.voci;
+  if (!Array.isArray(voci)) throw new Error("formato non riconosciuto");
+  const passiMax = {};
+  const pasti = [], sessioni = [];
+  voci.forEach(v => {
+    if (!v || !DATA_RE.test(v.data)) return;
+    if (PASTI.includes(v.pasto))
+      pasti.push({ data: v.data, pasto: v.pasto, dove: "", cosa: String(v.cosa ?? ""), note: String(v.note ?? "") });
+    if (Number.isInteger(v.passi))
+      passiMax[v.data] = Math.max(passiMax[v.data] ?? 0, v.passi);
+    if (v.attivita)
+      sessioni.push({ data: v.data, tipo: tipoSessioneValido(v.attivita),
+        durata: Number.isInteger(v.durata) ? v.durata : 0, note: String(v.note ?? "") });
+  });
+  const giornate = Object.entries(passiMax).map(([data, passi]) => ({ data, tipo: "", passi, sonno: null, acqua: null, note: "" }));
+  return { giornate, pasti, sessioni };
+}
+
+$("file-import").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const json = JSON.parse(await file.text());
+    const r = [2, 3, 4, 5, 6].includes(json.versione) ? daV2(json) : daV1(json);
+    await importaTutto(r.giornate, r.pasti, r.sessioni);
+    msg("gen-msg", `Importate ${r.giornate.length} giornate, ${r.pasti.length} pasti e ${r.sessioni.length} sessioni.`);
+    await aggiornaTutto();
+  } catch (err) {
+    msg("gen-msg", "Importazione non riuscita: " + err.message, true);
+  }
+});
+
+// Report PDF: si apre una pagina dedicata alla stampa; su iPhone e iPad si salva con «Salva in File» o «Salva PDF» dalla condivisione
+const CSS_REPORT = `
+  @page { size: A4; margin: 12mm; }
+  body { font-family: system-ui, Arial, sans-serif; color: #000; font-size: 10pt; margin: 0; }
+  h1 { font-size: 16pt; margin: 0 0 4px; }
+  p.meta { margin: 0 0 12px; color: #444; font-size: 9pt; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  .stat { border: 1px solid #bbb; border-radius: 4px; padding: 5px 6px; }
+  .stat b { display: block; font-size: 12pt; }
+  .stat b small { font-size: 8pt; font-weight: normal; color: #444; }
+  .stat span { font-size: 8pt; color: #444; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th, td { border: 1px solid #999; padding: 4px; vertical-align: top; text-align: left; }
+  th { background: #eee; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  td.num { text-align: right; white-space: nowrap; }
+  .muted { color: #555; }
+  .voce { margin-bottom: 3px; }
+`;
+
+$("btn-pdf").addEventListener("click", () => {
+  const da = $("per-da").value, a = $("per-a").value;
+  const it = d => d.split("-").reverse().join("/");
+  const periodo = da && a ? `dal ${it(da)} al ${it(a)}` : da ? `dal ${it(da)}` : a ? `fino al ${it(a)}` : "tutti i dati";
+  const righe = riepilogoGiorni();
+  const corpo = righe.length ? righe.map(r => {
+    const g = r.g;
+    const pasti = r.pasti.length
+      ? r.pasti.map(p => `<div class="voce"><b>${esc(cap(p.pasto))}</b>${p.dove ? ` <span class="muted">(${esc(ETICH_DOVE[p.dove])})</span>` : ""}: ${esc(p.cosa)}${p.note ? ` <span class="muted">— ${esc(p.note)}</span>` : ""}</div>`).join("")
+      : "—";
+    const attivita = r.sessioni.length
+      ? r.sessioni.map(s => `<div class="voce"><b>${esc(ETICH_SESSIONE[s.tipo])}</b> · ${s.durata} min${s.note ? ` <span class="muted">— ${esc(s.note)}</span>` : ""}</div>`).join("")
+      : "—";
+    return `<tr>
+      <td>${esc(giornoLungo(r.data))}</td>
+      <td>${g ? esc(etichettaGiorno(g.tipo)) : "—"}</td>
+      <td class="num">${g?.passi ?? "—"}</td>
+      <td class="num">${g?.sonno != null ? fmtNum(g.sonno) + " h" : "—"}</td>
+      <td class="num">${g?.acqua != null ? fmtNum(g.acqua) + " L" : "—"}</td>
+      <td>${pasti}</td>
+      <td>${attivita}</td>
+      <td>${esc(g?.note)}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="8">Nessun dato nel periodo selezionato.</td></tr>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="it"><head><meta charset="UTF-8"><title>diario_${da || "inizio"}_${a || "oggi"}</title><style>${CSS_REPORT}</style></head>
+<body>
+<h1>Diario alimentazione e attività</h1>
+<p class="meta">Periodo: ${esc(periodo)} · Stampato il ${new Date().toLocaleDateString("it-IT")}</p>
+${$("per-stats").outerHTML}
+<table>
+  <thead><tr><th>Data</th><th>Tipo</th><th>Passi</th><th>Sonno</th><th>Acqua</th><th>Cosa hai mangiato</th><th>Attività</th><th>Note di giornata</th></tr></thead>
+  <tbody>${corpo}</tbody>
+</table>
+</body></html>`;
+
+  const finestra = window.open("", "_blank");
+  if (!finestra) {
+    msg("gen-msg", "Il browser ha bloccato la finestra del report: consenti i pop-up e riprova.", true);
+    return;
+  }
+  finestra.document.open();
+  finestra.document.write(html);
+  finestra.document.close();
+  setTimeout(() => { finestra.focus(); finestra.print(); }, 400);
+  msg("gen-msg", "Report aperto: scegli «Salva PDF» o «Salva in File» nella finestra di stampa.");
+});
+
+/* ---------- Avvio ---------- */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
