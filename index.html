@@ -77,6 +77,7 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 #dlg-testo{white-space:pre-line;color:var(--muted);font-size:15px;margin:8px 0 0}
 .print-only{display:none}
 
+.rc-riga{border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
 /* Stato «non ancora acceduto»: si vede solo la schermata di accesso */
 body[data-stato="accesso"] .screen:not(#s-accesso){display:none !important}
 body[data-stato="accesso"] #s-accesso{display:block !important}
@@ -113,6 +114,15 @@ body[data-stato="app"] #s-accesso{display:none !important}
 
   <section class="screen on" id="s-inserisci">
     <div class="muted" id="giorno-riepilogo" style="font-size:14px;margin:0 2px 10px"></div>
+
+    <section class="card" id="racconto">
+      <h2>Racconta la giornata</h2>
+      <p class="muted" style="font-size:14px;margin:0 0 10px">Scrivi o detta con il microfono della tastiera. Puoi farlo anche più volte al giorno: ogni racconto si aggiunge a quello che c'è già. Esempio: «Ho fatto 8000 passi, ho dormito 7 ore e mezza, ho bevuto un litro e mezzo. A colazione caffè e due biscotti a casa. Ho fatto ginnastica per 30 minuti.»</p>
+      <textarea id="rc-testo" placeholder="Racconta qui la giornata…"></textarea>
+      <div class="actions"><button class="primary" type="button" id="rc-interpreta">Interpreta</button></div>
+      <div class="msg" id="rc-msg"></div>
+    </section>
+    <section class="card" id="rc-anteprima" hidden></section>
 
     <form id="form-giornata" class="card" novalidate>
       <h2>Giornata</h2>
@@ -838,6 +848,280 @@ document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () =
 }));
 $("per-da").addEventListener("change", caricaPeriodo);
 $("per-a").addEventListener("change", caricaPeriodo);
+
+/* RACCONTO-START */
+const NUM_PAROLE = {zero:0,un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19,venti:20,trenta:30,quaranta:40,cinquanta:50,sessanta:60,settanta:70,ottanta:80,novanta:90,cento:100,mille:1000,mila:1000,mezzo:0.5,mezza:0.5};
+const DECINE_BASE = {vent:20,trent:30,quarant:40,cinquant:50,sessant:60,settant:70,ottant:80,novant:90};
+const RE_CENTO = /^(due|tre|quattro|cinque|sei|sette|otto|nove)cento$/;
+const RE_DECINE = /^(vent|trent|quarant|cinquant|sessant|settant|ottant|novant)i?(uno|una|un|due|tre|quattro|cinque|sei|sette|otto|nove)$/;
+const MESI_NUM = {gennaio:1,febbraio:2,marzo:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
+const RE_PASTO = /\b(colazione|pranzo|cena|spuntino)(?:\s+(mattutino|mattina|pomeridiano|pomeriggio|dopo cena|serale|sera))?\b/g;
+const RE_DORME = /dorm|sonno|notte/;
+const RE_STOP = /\b(ho fatto|ho dormit\w*|dormit\w*|ho bevut\w*|bevut\w*|passi?|litr\w*|minut\w*|ginnastica|palestra|tapis\w*|scal[ae]|camminat\w*|corsa|sonno)\b.*$/;
+const RE_ATTIVITA = [[/ginnastica|palestra/, "ginnastica"], [/tapis/, "tapis roulant"], [/\bscal[ae]\b/, "sessione di scale"], [/camminat|corsa|bici|nuoto/, "altro"]];
+const DOVE_RE = [[/\b(?:in |a )?casa\b/, "casa"], [/\b(?:al |in |a )?castello\b/, "castello"], [/\b(?:fuori|ristorante|pizzeria|trattoria|bar|mensa)\b/, "fuori"]];
+const FILLER_INIZIALI = new Set(["ho","mangiato","preso","bevuto","di","con","e","a","al","alla","era","da"]);
+const FILLER_FINALI = new Set(["ho","e","di","per","a","con","al"]);
+const dataISO = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+function valoreCifre(s) {
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ""));
+  return Number(s.replace(",", "."));
+}
+function valoreParola(w) {
+  if (/^\d/.test(w)) return valoreCifre(w);
+  if (Object.hasOwn(NUM_PAROLE, w)) return NUM_PAROLE[w];
+  let m = w.match(RE_CENTO);
+  if (m) return NUM_PAROLE[m[1]] * 100;
+  m = w.match(RE_DECINE);
+  if (m) return DECINE_BASE[m[1]] + NUM_PAROLE[m[2]];
+  return null;
+}
+// «quindicimila» diventa due parole: «quindici» e «mila»
+function spezza(w) {
+  let m = w.match(/^(.+)mila$/);
+  if (m && valoreParola(m[1]) !== null) return [m[1], "mila"];
+  m = w.match(/^mille(.+)$/);
+  if (m && valoreParola(m[1]) !== null) return ["mille", m[1]];
+  return [w];
+}
+function tokenizza(s) {
+  return (s.match(/[a-z]+|\d+(?:[.,]\d+)*/g) || []).flatMap(spezza);
+}
+function combina(valori) {
+  let totale = 0, corrente = 0;
+  for (const v of valori) {
+    if (v === 1000) { totale += (corrente || 1) * 1000; corrente = 0; }
+    else if (v === 100) corrente = (corrente || 1) * 100;
+    else corrente += v;
+  }
+  return totale + corrente;
+}
+function gruppiNumerici(tokens) {
+  const gruppi = [];
+  let i = 0;
+  while (i < tokens.length) {
+    if (valoreParola(tokens[i]) === null) { i++; continue; }
+    const inizio = i, valori = [];
+    while (i < tokens.length && valoreParola(tokens[i]) !== null) { valori.push(valoreParola(tokens[i])); i++; }
+    gruppi.push({ valore: combina(valori), inizio, fine: i });
+  }
+  return gruppi;
+}
+// Unità che segue il numero, e «e mezza/mezzo» che la completa (sette ore e mezza, un litro e mezzo)
+function unitaDopo(tokens, g) {
+  const extra = tokens[g.fine + 1] === "e" && /^mezz/.test(tokens[g.fine + 2] || "") ? 0.5 : 0;
+  return { unita: tokens[g.fine] || "", extra };
+}
+const dataDi = (a, m, g) => `${a}-${String(m).padStart(2, "0")}-${String(g).padStart(2, "0")}`;
+function giornoDaTesto(norm, oggi) {
+  const base = new Date(oggi + "T12:00:00");
+  const sposta = n => { const d = new Date(base); d.setDate(d.getDate() + n); return dataISO(d); };
+  if (/\bl altro ieri\b|\bieri l altro\b/.test(norm)) return sposta(-2);
+  if (/\bieri\b/.test(norm)) return sposta(-1);
+  const lunga = norm.match(new RegExp(`\\b(\\d{1,2}) (${Object.keys(MESI_NUM).join("|")})(?: (\\d{4}))?\\b`));
+  if (lunga) return dataDi(lunga[3] ? Number(lunga[3]) : base.getFullYear(), MESI_NUM[lunga[2]], Number(lunga[1]));
+  const numerica = norm.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?\b/);
+  if (numerica) return dataDi(numerica[3] ? Number(numerica[3]) : base.getFullYear(), Number(numerica[2]), Number(numerica[1]));
+  return oggi;
+}
+function pastoDa(m) {
+  if (m[1] !== "spuntino") return m[1];
+  const s = m[2] || "";
+  if (/matt/.test(s)) return "spuntino mattutino";
+  if (/dopo cena|serale|sera/.test(s)) return "spuntino dopo cena";
+  return "spuntino pomeridiano";
+}
+// Ricava cosa è stato mangiato e dove, dal testo che segue il nome del pasto
+function contenutoPasto(segNorm, segOrig) {
+  let s = segNorm.split(/[;!?\n]|\.(?!\d)/)[0].replace(/^[\s:,\-]*alle? [\d:.]+/, "").replace(/^[\s:,\-]+/, "");
+  s = s.replace(RE_STOP, " ").replace(/\s+/g, " ").trim();
+  let dove = "";
+  for (const [re, val] of DOVE_RE) {
+    if (re.test(s)) { dove = val; s = s.replace(re, " ").replace(/\s+/g, " ").trim(); break; }
+  }
+  const parole = s.split(" ").filter(Boolean);
+  while (parole.length && (valoreParola(parole[parole.length - 1]) !== null || FILLER_FINALI.has(parole[parole.length - 1]))) parole.pop();
+  while (parole.length && FILLER_INIZIALI.has(parole[0])) parole.shift();
+  const cosaNorm = parole.join(" ").replace(/[,:\-]+$/, "").trim();
+  if (!cosaNorm) return { cosa: "", dove };
+  const i = segNorm.indexOf(cosaNorm);
+  return { cosa: i >= 0 ? segOrig.substr(i, cosaNorm.length) : cosaNorm, dove };
+}
+
+function interpretaRacconto(testo, oggi) {
+  const orig = testo.toLowerCase().replace(/[’']/g, " ");
+  const norm = orig.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const r = { giorno: giornoDaTesto(norm, oggi), giornata: { tipo: "", passi: null, sonno: null, acqua: null }, pasti: [], sessioni: [], nonCompresi: [] };
+  r.giornata.tipo = ["lavoro", "riposo", "vacanza"].find(t => new RegExp(`\\b${t}\\b`).test(norm)) || "";
+
+  const trovati = [...norm.matchAll(RE_PASTO)];
+  trovati.forEach((m, i) => {
+    const inizio = m.index + m[0].length;
+    const fine = i + 1 < trovati.length ? trovati[i + 1].index : norm.length;
+    const { cosa, dove } = contenutoPasto(norm.slice(inizio, fine), orig.slice(inizio, fine));
+    if (cosa) r.pasti.push({ pasto: pastoDa(m), dove, cosa, incerto: m[1] === "spuntino" && !m[2] });
+  });
+
+  const RE_PASTO_TEST = new RegExp(RE_PASTO.source);
+  const frasi = norm.split(/[;!?\n]|\.(?!\d)/).map(f => f.trim()).filter(Boolean);
+  for (const f of frasi) {
+    const tokens = tokenizza(f);
+    const gruppi = gruppiNumerici(tokens);
+    const dorme = RE_DORME.test(f);
+    const att = RE_ATTIVITA.find(([re]) => re.test(f));
+    const haPasto = RE_PASTO_TEST.test(f);
+    const haGiorno = /\b(ieri|oggi)\b/.test(f);
+    let riconosciuta = haPasto || !!att || haGiorno;
+    let durataSessione = null;
+    for (const g of gruppi) {
+      const { unita, extra } = unitaDopo(tokens, g);
+      if (/^passi?$/.test(unita)) {
+        if (r.giornata.passi === null) r.giornata.passi = Math.round(g.valore);
+        riconosciuta = true;
+      } else if (/^litr/.test(unita)) {
+        if (r.giornata.acqua === null) r.giornata.acqua = g.valore + extra;
+        riconosciuta = true;
+      } else if (/^(ore|ora|h)$/.test(unita)) {
+        if (dorme) {
+          if (r.giornata.sonno === null) r.giornata.sonno = g.valore + extra;
+          riconosciuta = true;
+        } else if (att && durataSessione === null) {
+          durataSessione = Math.round((g.valore + extra) * 60);
+          riconosciuta = true;
+        }
+      } else if (/^min/.test(unita) && durataSessione === null) {
+        durataSessione = g.valore;
+        riconosciuta = true;
+      }
+    }
+    if (att) r.sessioni.push({ tipo: att[1], durata: durataSessione });
+    if (!riconosciuta) r.nonCompresi.push(f);
+  }
+  return r;
+}
+/* RACCONTO-END */
+
+/* ---------- Racconto della giornata: schermata di conferma ---------- */
+let rcUltimo = null;
+
+// Legge i valori come li vede l'utente, anche se li ha corretti a mano
+function leggiAnteprima() {
+  const num = id => $(id).value === "" ? null : Number($(id).value);
+  return {
+    giorno: $("rc-giorno").value,
+    giornata: { tipo: $("rc-tipo").value, passi: num("rc-passi"), sonno: num("rc-sonno"), acqua: num("rc-acqua") },
+    pasti: [...document.querySelectorAll("#rc-pasti .rc-riga")].map(r => ({
+      pasto: r.querySelector(".rc-pasto").value,
+      dove: r.querySelector(".rc-dove").value,
+      cosa: r.querySelector(".rc-cosa").value.trim(),
+      incerto: false
+    })),
+    sessioni: [...document.querySelectorAll("#rc-sessioni .rc-riga")].map(r => ({
+      tipo: r.querySelector(".rc-sessione-tipo").value,
+      durata: r.querySelector(".rc-durata").value === "" ? null : Number(r.querySelector(".rc-durata").value)
+    })),
+    nonCompresi: rcUltimo ? rcUltimo.nonCompresi : []
+  };
+}
+
+async function mostraAnteprima(p, giorno) {
+  rcUltimo = { ...p, giorno };
+  const [g] = await Promise.all([leggiGiornata(giorno)]);
+  const gg = g || {};
+  const opz = (lista, val) => lista.map(([v, l]) => `<option value="${v}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("");
+  const pastoOpz = val => PASTI.map(x => `<option value="${x}" ${x === val ? "selected" : ""}>${cap(x)}</option>`).join("");
+  const giaSalvato = (v, u) => v != null && v !== "" ? ` <span class="muted">(già nel diario: ${esc(v)}${u})</span>` : "";
+  const r = p.giornata;
+  $("rc-anteprima").innerHTML = `
+    <h2>Riepilogo da confermare</h2>
+    <p class="muted" style="font-size:14px;margin:0 0 10px">Controlla i valori, correggi quello che non va e poi salva. I valori vuoti non modificano quelli già presenti.</p>
+    <label><span>Giorno</span><input type="date" id="rc-giorno" value="${giorno}"></label>
+    <div class="row">
+      <label><span>Tipo di giornata</span><select id="rc-tipo">${opz(TIPI_GIORNO, r.tipo)}</select></label>
+      <label><span>Passi${giaSalvato(gg.passi, "")}</span><input type="number" id="rc-passi" min="0" step="1" inputmode="numeric" value="${r.passi ?? ""}"></label>
+    </div>
+    <div class="row">
+      <label><span>Ore di sonno${giaSalvato(gg.sonno, " h")}</span><input type="number" id="rc-sonno" min="0" max="24" step="0.5" inputmode="decimal" value="${r.sonno ?? ""}"></label>
+      <label><span>Acqua (litri)${giaSalvato(gg.acqua, " L")}</span><input type="number" id="rc-acqua" min="0" max="10" step="0.1" inputmode="decimal" value="${r.acqua ?? ""}"></label>
+    </div>
+    <div id="rc-pasti">
+      ${p.pasti.map(x => `<div class="rc-riga"><div class="row">
+        <label><span>Pasto${x.incerto ? " (verifica)" : ""}</span><select class="rc-pasto">${pastoOpz(x.pasto)}</select></label>
+        <label><span>Dove</span><select class="rc-dove">${opz(DOVE, x.dove)}</select></label>
+      </div><label><span>Cosa hai mangiato</span><input class="rc-cosa" value="${esc(x.cosa)}"></label></div>`).join("")}
+    </div>
+    <div id="rc-sessioni">
+      ${p.sessioni.map(s => `<div class="rc-riga"><div class="row">
+        <label><span>Attività</span><select class="rc-sessione-tipo">${opz(TIPI_SESSIONE, s.tipo)}</select></label>
+        <label><span>Durata (minuti)</span><input type="number" class="rc-durata" min="1" step="1" inputmode="numeric" value="${s.durata ?? ""}"></label>
+      </div></div>`).join("")}
+    </div>
+    ${p.nonCompresi.length ? `<p class="muted" style="font-size:14px">Frasi che non ho riconosciuto, da inserire a mano: ${p.nonCompresi.map(esc).join(" · ")}</p>` : ""}
+    <div class="actions"><button class="primary" type="button" id="rc-salva">Salva nel diario</button><button type="button" id="rc-chiudi">Chiudi</button></div>`;
+  $("rc-anteprima").hidden = false;
+}
+
+async function salvaRacconto() {
+  const p = leggiAnteprima();
+  const d = p.giorno;
+  if (!DATA_RE.test(d)) return msg("rc-msg", "Scegli un giorno valido.", true);
+  const g = p.giornata;
+  if (g.passi !== null && (!Number.isInteger(g.passi) || g.passi < 0)) return msg("rc-msg", "I passi devono essere un numero intero positivo.", true);
+  if (g.sonno !== null && (g.sonno < 0 || g.sonno > 24)) return msg("rc-msg", "Le ore di sonno devono essere tra 0 e 24.", true);
+  if (g.acqua !== null && (g.acqua < 0 || g.acqua > 10)) return msg("rc-msg", "L'acqua deve essere tra 0 e 10 litri.", true);
+  const pasti = p.pasti.filter(x => x.cosa);
+  const sessioni = p.sessioni;
+  if (sessioni.some(s => !Number.isInteger(s.durata) || s.durata <= 0))
+    return msg("rc-msg", "Per ogni attività indica la durata in minuti.", true);
+  try {
+    const esistente = (await leggiGiornata(d)) || {};
+    await salvaGiornata({
+      data: d,
+      tipo: g.tipo || esistente.tipo || "",
+      passi: g.passi ?? esistente.passi ?? null,
+      sonno: g.sonno ?? esistente.sonno ?? null,
+      acqua: g.acqua ?? esistente.acqua ?? null,
+      note: esistente.note || ""
+    });
+    for (const x of pasti) await salvaVoce("pasti", { data: d, pasto: x.pasto, dove: x.dove, cosa: x.cosa, note: "" });
+    for (const s of sessioni) await salvaVoce("sessioni", { data: d, tipo: s.tipo, durata: s.durata, note: "" });
+  } catch (err) {
+    return msg("rc-msg", "Salvataggio non riuscito: " + err.message, true);
+  }
+  const voci = [
+    g.passi != null || g.sonno != null || g.acqua != null || g.tipo ? "dati della giornata" : null,
+    pasti.length ? plur(pasti.length, "pasto", "pasti") : null,
+    sessioni.length ? plur(sessioni.length, "attività", "attività") : null
+  ].filter(Boolean);
+  $("rc-anteprima").hidden = true;
+  $("rc-anteprima").innerHTML = "";
+  rcUltimo = null;
+  $("rc-testo").value = "";
+  msg("rc-msg", `Salvato il ${giornoLungo(d)}: ${voci.join(", ") || "nessun dato nuovo"}.`);
+  $("giorno").value = d;
+  await caricaGiornata();
+  await aggiornaTutto();
+}
+
+$("rc-interpreta").addEventListener("click", async () => {
+  const testo = $("rc-testo").value.trim();
+  if (!testo) return msg("rc-msg", "Scrivi o detta qualcosa prima di interpretare.", true);
+  const p = interpretaRacconto(testo, iso(new Date()));
+  const niente = !p.pasti.length && !p.sessioni.length && !p.giornata.tipo &&
+    p.giornata.passi === null && p.giornata.sonno === null && p.giornata.acqua === null;
+  if (niente) return msg("rc-msg", "Non ho trovato dati. Prova con frasi come «ho fatto 8000 passi» o «a pranzo pasta».", true);
+  msg("rc-msg", "Controlla il riepilogo qui sotto, poi salva.");
+  await mostraAnteprima(p, p.giorno);
+});
+
+document.addEventListener("click", e => {
+  if (e.target.id === "rc-salva") salvaRacconto();
+  if (e.target.id === "rc-chiudi") { $("rc-anteprima").hidden = true; rcUltimo = null; }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "rc-giorno" && rcUltimo) mostraAnteprima({ ...leggiAnteprima() }, e.target.value);
+});
 
 /* ---------- Accesso ---------- */
 const sulloStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
